@@ -75,10 +75,11 @@ svg.chart{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:13px
 <section id="fore" hidden>
 <div class="hero"><div class="lab">มูลค่าพอร์ตคาดการณ์ (กรณีกลาง)</div><div class="nw" id="fMid"></div><div class="chip" id="fSub"></div></div>
 <div class="row" id="hz" style="justify-content:center"><button data-hz="5" aria-pressed="false">5 ปี</button><button data-hz="10" aria-pressed="true">10 ปี</button><button data-hz="20" aria-pressed="false">20 ปี</button><button data-hz="30" aria-pressed="false">30 ปี</button></div>
+<div class="card"><div class="grid"><label>หรือพิมพ์จำนวนปีเอง (1–50)<input id="hzIn" type="number" min="1" max="50" inputmode="numeric"></label><label>เงินเฟ้อสมมติ (%/ปี)<input id="infl" type="number" min="0" max="20" step="0.1" inputmode="decimal"></label></div><div id="fReal"></div></div>
 <div class="seg" role="group" aria-label="มุมมองกราฟ"><button data-fv="cum" aria-pressed="true">สะสม</button><button data-fv="flow">รายปี</button></div>
 <div class="card"><div id="fChart"></div><div class="legend" id="fLegend"></div>
 <label>ลงทุนต่อเดือน (บาท) เว้นว่างไว้ = ตามแผนเดือนนี้<input id="monthly" type="number" min="0" inputmode="decimal"></label>
-<div class="mut">ผลตอบแทนเป็นค่าสมมติของแต่ละประเภท ไม่รับประกัน ยังไม่หักเงินเฟ้อ ภาษี และค่าธรรมเนียม</div></div>
+<div class="mut">ผลตอบแทนเป็นค่าสมมติของแต่ละประเภท ไม่รับประกัน ตัวเลขข้างบนยังไม่หักเงินเฟ้อ ภาษี และค่าธรรมเนียม (ดูมูลค่าหลังเงินเฟ้อในการ์ดด้านบน)</div></div>
 <div class="card"><h2>เป้าหมายกับ forecast</h2><div id="fGoals"></div></div>
 <div class="card" id="ai" hidden><h2>ปรึกษา AI planner</h2>
 <div class="mut">บอกว่าจะลงเงินวันไหน เท่าไหร่ AI จะดูพอร์ต เป้าสัดส่วน เงินสำรอง และหนี้ของคุณ แล้วแนะนำว่าควรลงตัวไหน เพราะอะไร</div>
@@ -102,6 +103,7 @@ svg.chart{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:13px
 </section>
 
 <section id="etf" hidden></section>
+<section id="stk" hidden></section>
 
 <section id="tx" hidden>
 <div class="card"><h2>บันทึกรายการ</h2>
@@ -126,12 +128,7 @@ svg.chart{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:13px
 <div class="card"><div class="ch"><h2>รายการของเดือน</h2><select id="fType" aria-label="กรองประเภท" style="width:auto"><option value="">ทั้งหมด</option><option value="income">รายรับ</option><option value="expense">รายจ่าย</option><option value="invest">ลงทุน</option><option value="save">ออมเงิน</option><option value="debt">จ่ายหนี้</option></select></div><div class="scroll" id="list"></div></div>
 </section>
 
-<section id="wif" hidden>
-<div class="card"><h2>ซื้อของชิ้นนี้ดีไหม</h2><div class="mut">ใส่ราคา ดูว่าเงินเหลือรายเดือนไหวไหม เสียโอกาสลงทุนเท่าไหร่ และเป้าหมายช้าลงกี่เดือน</div>
-<div class="grid"><label>ซื้ออะไร<input id="wName" type="text" maxlength="40" placeholder="เช่น MacBook"></label><label>ราคา (บาท)<input id="wAmt" type="number" min="0" inputmode="decimal"></label></div>
-<div class="row"><button data-wamt="1000">1,000</button><button data-wamt="5000">5,000</button><button data-wamt="10000">10,000</button><button data-wamt="30000">30,000</button></div></div>
-<div id="wOut"></div>
-</section>
+
 
 <section id="set" hidden>
 <div class="card"><h2>รายรับและงบ</h2><div class="grid">
@@ -157,12 +154,13 @@ svg.chart{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:13px
 <button data-go="goal" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>เป้าหมาย</button>
 <button data-go="rep" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>รายงาน</button>
 <button data-go="etf" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9M16 6h4v4"/></svg>ETF</button>
+<button data-go="stk" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9M16 6h4v4"/></svg>หุ้นสหรัฐ</button>
 <button data-go="tx" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>รายการ</button>
-<button data-go="wif" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 114 2c-1 .8-1.5 1.2-1.5 2.5M12 17h.01"/></svg>ซื้อไหม</button>
 <button data-go="set" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>ตั้งค่า</button>
 </div></nav>
 <script src="logic.js"></script>
 <script src="etf.js"></script>
+<script src="stocks.js"></script>
 <script src="hist_h.js"></script>
 <script src="hist_u.js"></script>
 <script src="hist.js"></script>
