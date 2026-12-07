@@ -109,6 +109,7 @@ svg.chart{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:13px
 <label>ประเภท<select id="aType"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option><option value="invest">ลงทุน</option><option value="save">ออมเงิน (เงินสำรอง)</option><option value="debt">จ่ายหนี้</option></select></label>
 <label>จำนวน (บาท)<input id="aAmt" type="number" min="0" step="any" inputmode="decimal"></label>
 <label id="lCat">หมวด<select id="aCat"></select></label>
+<label id="lPay">จ่ายด้วย<select id="aPay"><option value="cash">เงินสด</option><option value="transfer">โอน</option><option value="credit">บัตรเครดิต</option></select></label>
 <label id="lInst" hidden>ลงในตัวไหน<select id="aInst"></select></label>
 <label id="lNew" hidden>ชื่อตัวใหม่<input id="aNew" type="text" maxlength="40" placeholder="เช่น K-USA-A, PTT, VOO"></label>
 <label id="lKind" hidden>ชนิด<select id="aKind"><option value="fund">กองทุน</option><option value="thai">หุ้นไทย</option><option value="us">หุ้นสหรัฐ</option><option value="etf">ETF</option></select></label>
