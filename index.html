@@ -107,9 +107,16 @@ svg.chart{width:100%;height:auto;display:block}.t{fill:var(--mut);font-size:13px
 <div class="card"><h2>บันทึกรายการ</h2>
 <form id="add" class="grid">
 <label>ประเภท<select id="aType"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option><option value="invest">ลงทุน</option><option value="save">ออมเงิน (เงินสำรอง)</option><option value="debt">จ่ายหนี้</option></select></label>
-<label>จำนวน (บาท)<input id="aAmt" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>จำนวน (บาท)<input id="aAmt" type="number" min="0" step="any" inputmode="decimal"></label>
 <label id="lCat">หมวด<select id="aCat"></select></label>
 <label id="lInst" hidden>ลงในตัวไหน<select id="aInst"></select></label>
+<label id="lNew" hidden>ชื่อตัวใหม่<input id="aNew" type="text" maxlength="40" placeholder="เช่น K-USA-A, PTT, VOO"></label>
+<label id="lKind" hidden>ชนิด<select id="aKind"><option value="fund">กองทุน</option><option value="thai">หุ้นไทย</option><option value="us">หุ้นสหรัฐ</option><option value="etf">ETF</option></select></label>
+<label id="lGrp" hidden>กลุ่มสินทรัพย์<select id="aGrp"></select></label>
+<label id="lPx" hidden>ราคาต่อหน่วย (NAV / ราคาหุ้น)<input id="aPx" type="number" min="0" step="any" inputmode="decimal"></label>
+<label id="lCur" hidden>สกุลของราคา<select id="aCur"><option value="THB">บาท</option><option value="USD">ดอลลาร์ (USD)</option></select></label>
+<label id="lFx" hidden>ค่าเงิน (บาทต่อ 1 USD)<input id="aFx" type="number" min="0" step="any" inputmode="decimal"></label>
+<label id="lUn" hidden>จำนวนหน่วย<input id="aUn" type="number" min="0" step="any" inputmode="decimal"></label>
 <label>วันที่<input id="aDate" type="date" required></label>
 <label>โน้ต<input id="aNote" type="text" maxlength="60"></label>
 <label>&nbsp;<button class="pri" type="submit" id="aBtn" disabled>บันทึก</button></label>
