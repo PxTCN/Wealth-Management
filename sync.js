@@ -9,8 +9,11 @@ let syAutoDone = false;
 function syStartAuto(){ if (syAutoDone || !(SY.auto && SY.url)) return; syAutoDone = true; let k = 0; const w = setInterval(async () => { if (ready || ++k > 40){ clearInterval(w); if (ready) await syPull(); } }, 300); }
 async function syCall(action, body){
   if (!SY.url || !SY.token) throw new Error('ใส่ลิงก์และรหัสก่อน');
-  const r = action === 'read' ? await fetch(SY.url + (SY.url.includes('?') ? '&' : '?') + 'action=read&token=' + encodeURIComponent(SY.token)) : await fetch(SY.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({...body, action, token:SY.token})});
-  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'ไม่สำเร็จ'); return j;
+  let url = SY.url.trim(); if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  if (/googleusercontent\.com\/macros\/echo/i.test(url)) throw new Error('ลิงก์นี้ถูกคัดลอกมาจากแถบที่อยู่เบราว์เซอร์ หลังเปิดลิงก์ในแท็บ ใช้ไม่ได้ ให้ใช้ลิงก์ Web app จากหน้า Deploy ที่ขึ้นต้น https://script.google.com/macros/s/ และลงท้าย /exec');
+  const r = action === 'read' ? await fetch(url + (url.includes('?') ? '&' : '?') + 'action=read&token=' + encodeURIComponent(SY.token)) : await fetch(url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({...body, action, token:SY.token})});
+  const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { throw new Error('ได้หน้าเว็บกลับมาแทนข้อมูล ตรวจว่า ลิงก์ขึ้นต้น https://script.google.com และลงท้าย /exec · ตอน Deploy ตั้ง Who has access = Anyone · แล้วลอง Deploy ใหม่'); }
+  if (!j.ok) throw new Error(j.error || 'ไม่สำเร็จ'); return j;
 }
 const SY_KEYS = ['salary','budget','payday','rounds','cash','emMonths','debt','years','monthly'];
 function syBuild(){
@@ -18,9 +21,10 @@ function syBuild(){
   const T = {}, text = {};
   const set = [['key','value','note']]; SY_KEYS.forEach(k => set.push([k, S[k] === null || S[k] === undefined ? '' : S[k], '']));
   Object.keys(S.targets || {}).forEach(k => set.push(['target_' + k, S.targets[k], 'สัดส่วนเป้า %'])); Object.keys(S.returns || {}).forEach(k => set.push(['return_' + k, S.returns[k], 'ผลตอบแทนสมมติ %/ปี']));
+  if (S.rm && Object.keys(S.rm).length) set.push(['rm', JSON.stringify(S.rm), 'ตัวเลขเป้าที่กรอกเอง']);
   T.Settings = set;
-  T.Holdings = [['id','name','class','value','cost','buy']].concat((S.insts || []).map(i => [i.id, i.name, i.cls, i.value, i.cost === null || i.cost === undefined ? '' : i.cost, i.buy ? 'TRUE' : 'FALSE']));
-  const tx = [['id','date','type','amount','category','note','holding_id']]; Object.keys(TX).sort().forEach(m => (TX[m] || []).forEach(t => tx.push([t.id, t.date, t.type, t.amt, t.cat || '', t.note || '', t.inst || '']))); T.Transactions = tx; text.Transactions = [2];
+  T.Holdings = [['id','name','class','value','cost','buy','kind','units']].concat((S.insts || []).map(i => [i.id, i.name, i.cls, i.value, i.cost === null || i.cost === undefined ? '' : i.cost, i.buy ? 'TRUE' : 'FALSE', i.kind || '', i.units || '']));
+  const tx = [['id','date','type','amount','category','note','holding_id','units','price','currency','fx']]; Object.keys(TX).sort().forEach(m => (TX[m] || []).forEach(t => tx.push([t.id, t.date, t.type, t.amt, t.cat || '', t.note || '', t.inst || '', t.units || '', t.price || '', t.cur || '', t.fx || '']))); T.Transactions = tx; text.Transactions = [2];
   const sn = [['month','date','nw','portfolio','cash_total','debt','long','low','foreign','cash','biz']]; Object.keys(S.snaps || {}).sort().forEach(k => { const s = S.snaps[k], b = s.b || {}; sn.push([k, s.date || '', s.nw, s.port, s.cash, s.debt || 0, b.long ?? '', b.low ?? '', b.foreign ?? '', b.cash ?? '', b.biz ?? '']); }); T.Snapshots = sn; text.Snapshots = [1, 2];
   const hh = [['month','holding','bucket','value','cost','units','nav_native','fx_usd_thb','dividend']];
   if (typeof HISTH !== 'undefined') HISTH.forEach(h => { const u = (typeof HISTU !== 'undefined' && HISTU[h.n]) || {}; HISTH_MONTHS.forEach(k => { const m = h.m[k]; if (!m) return; const fx = u.usd ? HIST_FX[k] || '' : '', un = m[2] || ''; hh.push([k, h.n, h.g, m[0], m[1] === null || m[1] === undefined ? '' : m[1], un, un ? +(m[0] / un / (fx || 1)).toFixed(4) : '', fx, u.d ? 'TRUE' : 'FALSE']); }); });
@@ -34,9 +38,9 @@ const syObjs = v => { if (!v || v.length < 2) return []; const h = v[0].map(Stri
 const syN = x => x === '' || x === null || x === undefined ? null : Number(x), syB = x => x === true || String(x).toUpperCase() === 'TRUE';
 function syApply(tabs){
   let n = [];
-  const st = syObjs(tabs.Settings); if (st.length){ st.forEach(r => { const k = String(r.key); if (SY_KEYS.includes(k)) S[k] = k === 'monthly' ? syN(r.value) : (syN(r.value) || 0); else if (k.startsWith('target_')) (S.targets = S.targets || {})[k.slice(7)] = syN(r.value) || 0; else if (k.startsWith('return_')) (S.returns = S.returns || {})[k.slice(7)] = syN(r.value) || 0; }); n.push('ตั้งค่า'); }
-  const ho = syObjs(tabs.Holdings); if (ho.length){ S.insts = ho.map(r => ({id:String(r.id), name:String(r.name), cls:String(r.class), value:syN(r.value) || 0, cost:syN(r.cost), buy:syB(r.buy)})); n.push('พอร์ต ' + ho.length); }
-  const tr = syObjs(tabs.Transactions); if (tr.length){ TX = {}; tr.forEach(r => { const d = String(r.date).slice(0, 10), m = d.slice(0, 7); if (!m) return; (TX[m] = TX[m] || []).push({id:String(r.id), date:d, type:String(r.type), amt:syN(r.amount) || 0, cat:String(r.category || ''), note:String(r.note || ''), ...(r.holding_id ? {inst:String(r.holding_id)} : {})}); }); n.push('รายการ ' + tr.length); }
+  const st = syObjs(tabs.Settings); if (st.length){ st.forEach(r => { const k = String(r.key); if (k === 'rm'){ try { S.rm = JSON.parse(String(r.value)); } catch (e) {} } else if (SY_KEYS.includes(k)) S[k] = k === 'monthly' ? syN(r.value) : (syN(r.value) || 0); else if (k.startsWith('target_')) (S.targets = S.targets || {})[k.slice(7)] = syN(r.value) || 0; else if (k.startsWith('return_')) (S.returns = S.returns || {})[k.slice(7)] = syN(r.value) || 0; }); n.push('ตั้งค่า'); }
+  const ho = syObjs(tabs.Holdings); if (ho.length){ S.insts = ho.map(r => ({id:String(r.id), name:String(r.name), cls:String(r.class), value:syN(r.value) || 0, cost:syN(r.cost), buy:syB(r.buy), ...(r.kind ? {kind:String(r.kind)} : {}), ...(syN(r.units) ? {units:syN(r.units)} : {})})); n.push('พอร์ต ' + ho.length); }
+  const tr = syObjs(tabs.Transactions); if (tr.length){ TX = {}; tr.forEach(r => { const d = String(r.date).slice(0, 10), m = d.slice(0, 7); if (!m) return; (TX[m] = TX[m] || []).push({id:String(r.id), date:d, type:String(r.type), amt:syN(r.amount) || 0, cat:String(r.category || ''), note:String(r.note || ''), ...(r.holding_id ? {inst:String(r.holding_id)} : {}), ...(syN(r.units) ? {units:syN(r.units)} : {}), ...(syN(r.price) ? {price:syN(r.price), cur:String(r.currency || 'THB'), fx:syN(r.fx) || 1} : {})}); }); n.push('รายการ ' + tr.length); }
   const sn = syObjs(tabs.Snapshots); if (sn.length){ S.snaps = {}; sn.forEach(r => { const k = String(r.month).slice(0, 7), b = r.long === '' ? undefined : {long:syN(r.long) || 0, low:syN(r.low) || 0, foreign:syN(r.foreign) || 0, cash:syN(r.cash) || 0, biz:syN(r.biz) || 0}; S.snaps[k] = {nw:syN(r.nw) || 0, port:syN(r.portfolio) || 0, cash:syN(r.cash_total) || 0, debt:syN(r.debt) || 0, ...(b ? {b} : {}), imp:false, date:String(r.date).slice(0, 10)}; }); n.push('สรุปรายเดือน ' + sn.length); }
   const go = syObjs(tabs.Goals); if (go.length){ S.goals = go.map(r => ({id:String(r.id), name:String(r.name), amt:syN(r.amount) || 0, years:syN(r.years) || 1, ...(r.linked ? {links:String(r.linked).split(';').filter(Boolean)} : {})})); n.push('เป้าหมาย ' + go.length); }
   const hh = syObjs(tabs.HoldingHistory); if (hh.length && typeof HISTH !== 'undefined'){
