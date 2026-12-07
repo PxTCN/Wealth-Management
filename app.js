@@ -389,6 +389,7 @@ function renderSet(){
   $('total').textContent = money(portfolio()); const s = sumOf(S.targets); $('sum').textContent = 'รวม ' + s + '%' + (validTargets() ? '' : ' ต้องรวมเป็น 100%'); $('sum').className = validTargets() ? 'mut' : 'warn';
 }
 function renderAll(){
+  if (typeof histReconcile === 'function' && histReconcile()) saveState();
   const P = planNow(); FC = forecast(S.monthly === null ? P.p.invest : S.monthly);
   if (CUR === 'home') renderHome(P); if (CUR === 'fore') renderFore(); if (CUR === 'goal') renderGoalPage(); if (CUR === 'rep') renderRep(); if (CUR === 'etf') renderEtf(); if (CUR === 'tx') renderTx(); if (CUR === 'wif') renderWif(P); if (CUR === 'set') renderSet();
 }
@@ -899,3 +900,13 @@ function remainHtml(){
 }
 
 (() => { const st = document.createElement('style'); st.textContent = '.rmt th,.rmt td{padding:7px 4px!important}.rmt td:first-child,.rmt th:first-child{white-space:normal}'; document.head.appendChild(st); })();
+
+// ---------- ให้ยอดรวมในหน้าแรกตรงกับยอดล่าสุดในประวัติ (พอร์ตตามชีต + เงินสำรอง + เงินสดธุรกิจ)
+function histReconcile(){
+  if (typeof mergeUserMonths === 'function') mergeUserMonths();
+  const sl = snapLatest(); if (!sl || !S.insts.length || typeof HISTH === 'undefined') return false;
+  let ch = false;
+  S.insts.forEach(i => { const h = HISTH.find(x => x.n === i.name); if (!h) return; const k = mfLastK(h); if (!k) return; const m = h.m[k]; if (Math.abs(num(i.value) - m[0]) > 0.01){ i.value = m[0]; ch = true; } if (m[1] !== null && m[1] !== undefined && i.cost !== m[1]){ i.cost = m[1]; ch = true; } });
+  const rest = Math.max(0, Math.round((sl.s.nw - portfolio()) * 100) / 100); if (Math.abs(num(S.cash) - rest) > 0.5){ S.cash = rest; ch = true; }
+  return ch;
+}
