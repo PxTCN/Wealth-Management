@@ -81,14 +81,15 @@ function eta(goal){ if (portfolio() >= goal) return 0; const a = FC.sums[1]; for
 function goalCalc(g){
   const dl = Math.round(Math.min(50, Math.max(1, g.years || 1)) * 12), amt = num(g.amt), ids = (g.links || []).filter(id => S.insts.some(i => i.id === id));
   const rows = ids.length ? FC.rows.filter(r => r.inst && ids.includes(r.inst.id)) : null, idx = rows ? rows.map(r => FC.rows.indexOf(r)) : null;
-  const cur = rows ? rows.reduce((s,r) => s + r.start, 0) : portfolio(), ser = j => rows ? idx.reduce((s,i) => s + FC.cases[1][i][j], 0) : FC.sums[1][j];
-  let n = null; if (amt > 0){ if (cur >= amt) n = 0; else for (let j = 1; j <= FC.N; j++) if (ser(j) >= amt){ n = j; break; } }
+  const sb = !rows && portfolio() <= 0 && typeof snapLatest === 'function' ? snapLatest() : null, sa = sb ? num(S.monthly !== null && S.monthly !== undefined ? S.monthly : HIST_RET.monthly) : 0, sr = sb ? num(HIST_RET.rate) / 1200 : 0, NN = sb ? 600 : FC.N;
+  const cur = sb ? sb.s.nw : rows ? rows.reduce((s,r) => s + r.start, 0) : portfolio(), ser = j => sb ? cur * Math.pow(1 + sr, j) + sa * (sr ? (Math.pow(1 + sr, j) - 1) / sr : j) : rows ? idx.reduce((s,i) => s + FC.cases[1][i][j], 0) : FC.sums[1][j];
+  let n = null; if (amt > 0){ if (cur >= amt) n = 0; else for (let j = 1; j <= NN; j++) if (ser(j) >= amt){ n = j; break; } }
   const late = n === null || n > dl, w = rows ? rows.reduce((s,r) => s + r.start + r.add * 12, 0) : 0;
-  const rate = rows ? (w ? rows.reduce((s,r) => s + (r.start + r.add * 12) * num(S.returns[r.cls]), 0) / w : rows.reduce((s,r) => s + num(S.returns[r.cls]), 0) / rows.length) : FC.rate, add = rows ? rows.reduce((s,r) => s + r.add, 0) : FC.monthly;
-  return {g, n, dl, late, cur, rows, add, ids, p: amt > 0 ? Math.min(100, cur / amt * 100) : 0, need: amt > 0 && late ? needMonthly(cur, rate, amt, dl) : 0};
+  const rate = rows ? (w ? rows.reduce((s,r) => s + (r.start + r.add * 12) * num(S.returns[r.cls]), 0) / w : rows.reduce((s,r) => s + num(S.returns[r.cls]), 0) / rows.length) : sb ? num(HIST_RET.rate) : FC.rate, add = rows ? rows.reduce((s,r) => s + r.add, 0) : sb ? sa : FC.monthly;
+  return {g, n, dl, late, cur, rows, add, ids, sb, p: amt > 0 ? Math.min(100, cur / amt * 100) : 0, need: amt > 0 && late ? (sb && typeof rmNeedYear === 'function' ? Math.ceil(rmNeedYear(cur, rate / 100, dl / 12, amt) / 12) : needMonthly(cur, rate, amt, dl)) : 0};
 }
 function goalRows(){ return S.goals.filter(g => g.amt > 0).map(goalCalc); }
-function goalLinkNames(r){ return r.rows ? r.rows.map(x => x.name).join(', ') : 'ทั้งพอร์ต'; }
+function goalLinkNames(r){ return r.rows ? r.rows.map(x => x.name).join(', ') : r.sb ? 'ยอดรวมล่าสุดจากประวัติ' : 'ทั้งพอร์ต'; }
 
 // ---------- charts
 function niceStep(max){ const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
@@ -355,7 +356,7 @@ function renderGoalPage(){
       (g.amt > 0 ? goalHtml(r, true) : '') + plan +
       '<h3 style="margin-top:12px">ผูกกับตัวไหน</h3><div class="mut">แตะเลือกได้หลายตัว ถ้าไม่เลือก = นับทั้งพอร์ต</div><div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">' + chips + '</div>' + (parts ? '<h3>แต่ละตัวช่วยเป้านี้เท่าไหร่</h3>' + parts : '') + '</div>'; };
   const dup = S.insts.filter(i => used[i.id] > 1), free = S.insts.filter(i => !used[i.id] && num(i.value) > 0);
-  el.innerHTML = (rs.length ? rs.map(card).join('') : '<div class="card"><h2>ยังไม่มีเป้าหมาย</h2><div class="mut">ตั้งเป้าหมาย แล้วเลือกว่าจะผูกกับตัวลงทุนตัวไหน แอปจะนับความคืบหน้าและคาดว่าถึงเมื่อไหร่จากตัวนั้น</div></div>') +
+  el.innerHTML = (typeof remainHtml === 'function' ? remainHtml() : '') + (rs.length ? rs.map(card).join('') : '<div class="card"><h2>ยังไม่มีเป้าหมาย</h2><div class="mut">ตั้งเป้าหมาย แล้วเลือกว่าจะผูกกับตัวลงทุนตัวไหน แอปจะนับความคืบหน้าและคาดว่าถึงเมื่อไหร่จากตัวนั้น</div></div>') +
     '<div><button class="pri" id="gpAdd">+ เพิ่มเป้าหมาย</button></div>' +
     (rs.some(r => r.rows) ? '<div class="card"><h2>ภาพรวมการผูก</h2>' + (dup.length ? '<div class="warn">ผูกหลายเป้า (มูลค่าถูกนับซ้ำในแต่ละเป้า): ' + dup.map(i => esc(i.name)).join(', ') + '</div>' : '') + '<div class="mut">ยังไม่ผูกกับเป้าไหน: ' + (free.length ? free.map(i => esc(i.name) + ' ' + short(num(i.value))).join(', ') : 'ไม่มี') + '</div></div>' : '');
 }
@@ -862,3 +863,29 @@ async function init(){
   ready = true; $('aBtn').disabled = false; $('status').textContent = store.label + ' · พบพอร์ต ' + S.insts.length + ' ตัว'; fillForms(); renderAll();
 }
 init().catch(() => $('status').textContent = 'โหลดข้อมูลไม่สำเร็จ จึงยังไม่บันทึกอะไร ลองรีเฟรชหน้า');
+
+// ---------- เหลืออีกเท่าไหร่ถึงเป้า (คำนวณจากยอดล่าสุดในประวัติ ไม่ใช่ตัวเลขตายตัว)
+function snapLatest(){ const ks = Object.keys(S.snaps || {}).filter(k => S.snaps[k] && S.snaps[k].nw).sort(); return ks.length ? {k:ks[ks.length - 1], s:S.snaps[ks[ks.length - 1]]} : null; }
+const rmG = (r, n) => Math.pow(1 + r, n);
+const rmNeedYear = (P, r, n, G) => r ? Math.max(0, (G - P * rmG(r, n)) / ((rmG(r, n) - 1) / r)) : Math.max(0, (G - P) / n);   // ออมสิ้นปี ผลตอบแทนทบปีละครั้ง ตามสูตรในชีต
+const rmFV = (P, r, n, s) => P * rmG(r, n) + s * (r ? (rmG(r, n) - 1) / r : n);
+function remainHtml(){
+  const sl = snapLatest(); if (!sl) return '';
+  const cur = sl.s.nw, b = sl.s.b || {}, lab = sl.s.date ? new Date(sl.s.date + 'T00:00:00').toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : hMon(sl.k), R = HIST_RET, r = num(R.rate) / 100, yr = new Date().getFullYear();
+  const bar = (p, c) => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, p)) + '%;background:' + (c || 'var(--acc)') + '"></i></div>';
+  const mon = typeof PLAN_ALLOC !== 'undefined' ? PLAN_ALLOC : [];
+  let tg = 0, tc = 0, tm = 0;
+  const rows = HIST_BUCKETS.map(x => { const k = x[0], goal = x[3], v = num(b[k]), left = Math.max(0, goal - v), pm = (mon.find(a => a[0] === k) || [])[3] || 0, p = goal ? v / goal * 100 : 0; tg += goal; tc += v; tm += pm;
+    const eta = left <= 0 ? '<span class="good">ถึงเป้าแล้ว</span>' : pm ? 'ลงเดือนละ ' + money(pm) + ' อีกราว ' + dur(Math.ceil(left / pm)) + ' (' + monthLabel(Math.ceil(left / pm)) + ' ไม่คิดผลตอบแทน)' : '';
+    return '<div class="rec"><div class="row" style="justify-content:space-between"><b>' + esc(x[1]) + '</b><b>' + (left > 0 ? 'ขาดอีก ' + money(left) : '✓') + '</b></div>' + bar(p, x[2]) + '<div class="mut">' + money(v) + ' จากเป้า ' + money(goal) + ' · ' + p.toFixed(1) + '%</div>' + (eta ? '<div class="mut">' + eta + '</div>' : '') + '</div>'; }).join('');
+  const tl = Math.max(0, tg - tc), tp = tg ? tc / tg * 100 : 0;
+  let h = '<div class="card"><h2>เหลืออีกเท่าไหร่ถึงเป้า</h2><div class="mut">คิดจากยอดล่าสุด ณ ' + lab + ' รวมทุกกลุ่ม ' + money(cur) + ' (ตามชีต "เงินลงทุนรวม" ที่รวมเงินสำรองและเงินสดธุรกิจด้วย)</div>' +
+    '<div class="rec"><div class="row" style="justify-content:space-between"><b>เป้ารวมทุกกลุ่ม ' + money(tg) + '</b><b>' + (tl > 0 ? 'ขาดอีก ' + money(tl) : '✓') + '</b></div>' + bar(tp) + '<div class="mut">ตอนนี้ ' + money(tc) + ' · ' + tp.toFixed(1) + '%' + (tm && tl > 0 ? ' · ลงตามแผนเดือนละ ' + money(tm) + ' อีกราว ' + dur(Math.ceil(tl / tm)) + ' ไม่คิดผลตอบแทน' : '') + '</div></div>' + rows + '</div>';
+  if (typeof PLAN_ACC !== 'undefined' && PLAN_ACC){
+    const A = PLAN_ACC, left = Math.max(0, A.target - cur), yl = Math.max(1, A.targetYear - yr), need = needMonthly(cur, num(R.rate), A.target, yl * 12);
+    h += '<div class="card"><h2>เป้าสะสม ' + money(A.target) + ' ภายในปี ' + A.targetYear + '</h2>' + bar(cur / A.target * 100) + '<div class="g3">' + stat('ตอนนี้', money(cur)) + stat('ขาดอีก', money(left), 'warn') + stat('เวลาเหลือ', yl + ' ปี') + '</div><div class="mut">ถ้าเก็บเฉยๆ ไม่คิดผลตอบแทน (วิธีเดียวกับชีต): ปีละ ' + money(left / yl) + ' · เดือนละ ' + money(left / yl / 12) + ' · วันละ ' + money(left / yl / 365) + '</div><div class="mut">ถ้าได้ผลตอบแทน ' + R.rate + '% ต่อปี ลงเดือนละ ' + money(need) + ' ก็ถึง</div><div class="mut">ชีตเดิมนับเวลาเหลือ ' + A.yearsLeft + ' ปี (ฐานปี ' + A.baseYear + ') แอปนับจากปีนี้ ' + yr + ' จึงเหลือ ' + yl + ' ปี</div></div>';
+  }
+  const n = R.retireAge - R.age, ny = rmNeedYear(cur, r, n, R.goal), fv = rmFV(cur, r, n, R.monthly * 12), short_ = Math.max(0, R.goal - fv);
+  h += '<div class="card"><h2>เกษียณอายุ ' + R.retireAge + ' ให้ถึง ' + money(R.goal) + '</h2>' + bar(cur / R.goal * 100) + '<div class="g3">' + stat('ตอนนี้', money(cur)) + stat('ขาดอีก', money(Math.max(0, R.goal - cur)), 'warn') + stat('เวลาเหลือ', n + ' ปี') + '</div><div class="mut">อายุ ' + R.age + ' ตามชีต · ผลตอบแทน ' + R.rate + '%/ปี · ต้องออมปีละ ' + money(ny) + ' หรือเดือนละ ' + money(Math.ceil(ny / 12)) + '</div><div class="mut">ถ้าออมตามแผนเดือนละ ' + money(R.monthly) + ' ตอนอายุ ' + R.retireAge + ' จะมี ' + money(fv) + (short_ > 0 ? ' · ยังขาด ' + money(short_) : ' · ถึงเป้า') + '</div></div>';
+  return h;
+}
