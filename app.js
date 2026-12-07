@@ -403,7 +403,7 @@ function renderSet(){
 function renderAll(){
   if (typeof histReconcile === 'function' && histReconcile()) saveState();
   const P = planNow(); FC = forecast(S.monthly === null ? P.p.invest : S.monthly);
-  if (CUR === 'home') renderHome(P); if (CUR === 'fore') renderFore(); if (CUR === 'goal') renderGoalPage(); if (CUR === 'rep') renderRep(); if (CUR === 'etf') renderEtf(); if (CUR === 'stk') renderStk(); if (CUR === 'tx') renderTx(); if (CUR === 'set') renderSet();
+  if (CUR === 'home') renderHome(P); if (CUR === 'fore') renderFore(); if (CUR === 'goal') renderGoalPage(); if (CUR === 'rep') renderRep(); if (CUR === 'etf') renderEtf(); if (CUR === 'stk'){ if (typeof renderStk === 'function') renderStk(); else $('stk').innerHTML = '<div class="card"><h2>ไม่พบไฟล์ stocks.js</h2><div class="mut">ในโฟลเดอร์เว็บต้องมีไฟล์ชื่อ <b>stocks.js</b> (ตัวพิมพ์เล็กทั้งหมด) อยู่ข้าง index.html ถ้าอัปโหลดแล้วชื่อขึ้นต้นด้วย S ตัวใหญ่ ให้เปลี่ยนชื่อ แล้วรีเฟรชแรง (Ctrl+F5)</div></div>'; } if (CUR === 'tx') renderTx(); if (CUR === 'set') renderSet();
 }
 function go(t, focus){
   CUR = t; TABS.forEach(x => { $(x).hidden = x !== t; });
