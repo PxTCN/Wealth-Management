@@ -367,8 +367,10 @@ function renderTx(){
   const cats = CATS.expense.map(c => [c, items(m).filter(t => t.type === 'expense' && t.cat === c).reduce((s,t) => s+t.amt, 0)]).filter(c => c[1]).sort((a,b) => b[1]-a[1]);
   $('cats').innerHTML = '<div class="g3">' + stat('รายรับ', money(inc), 'good') + stat('รายจ่าย', money(spent)) + stat('ลงทุน', money(inv)) + stat('ออมเงิน', money(sv)) + stat('จ่ายหนี้', money(db)) + stat('ยังไม่ได้จัดสรร', money(left), left < 0 ? 'warn' : '') + '</div>' +
     (inc > 0 ? '<div class="mut">ออม+ลงทุน ' + Math.round((inv + sv) / inc * 100) + '% ของรายรับเดือนนี้</div>' : '') + cats.map(c => '<div style="margin-top:10px">' + c[0] + ' ' + money(c[1]) + '<div class="bar"><i style="width:' + (c[1]/spent*100) + '%"></i></div></div>').join('');
+  { const pe = items(m).filter(t => t.type === 'expense' && t.pay), pt = {cash:0, transfer:0, credit:0}; pe.forEach(t => pt[t.pay] += t.amt);
+    if (pe.length) $('cats').innerHTML += '<div class="rec" style="margin-top:12px"><b>จ่ายด้วยอะไร (รายจ่ายเดือนนี้)</b><div class="g3">' + stat('เงินสด', money(pt.cash)) + stat('โอน', money(pt.transfer)) + stat('บัตรเครดิต', money(pt.credit), pt.credit ? 'warn' : '') + '</div>' + (pt.credit ? '<div class="mut">ยอดบัตรเครดิตเดือนนี้ ' + money(pt.credit) + ' จ่ายด้วยบัตร อย่าลืมเตรียมเงินไว้จ่ายบิล</div>' : '') + '</div>'; }
   const f = $('fType').value, list = [...items(m)].filter(t => !f || t.type === f).sort((a,b) => b.date.localeCompare(a.date));
-  $('list').innerHTML = list.length ? '<table><tr><th>วันที่</th><th>ประเภท</th><th>หมวด / โน้ต</th><th>บาท</th><th></th></tr>' + list.map(t => '<tr><td>' + esc(thDate(t.date)) + '</td><td>' + TYPE[t.type] + '</td><td>' + esc([t.cat, t.note].filter(Boolean).join(' · ')) + '</td><td>' + money(t.amt) + '</td><td><button data-del="' + esc(t.id) + '">ลบ</button></td></tr>').join('') + '</table>' : '<div class="mut">ยังไม่มีรายการ</div>';
+  $('list').innerHTML = list.length ? '<table><tr><th>วันที่</th><th>ประเภท</th><th>หมวด / โน้ต</th><th>บาท</th><th></th></tr>' + list.map(t => '<tr><td>' + esc(thDate(t.date)) + '</td><td>' + TYPE[t.type] + '</td><td>' + esc([t.cat, t.pay ? PAY_N[t.pay] : '', t.note].filter(Boolean).join(' · ')) + '</td><td>' + money(t.amt) + '</td><td><button data-del="' + esc(t.id) + '">ลบ</button></td></tr>').join('') + '</table>' : '<div class="mut">ยังไม่มีรายการ</div>';
 }
 function renderWif(P){
   const amt = Math.floor(num($('wAmt').value)), name = $('wName').value.trim() || 'ของชิ้นนี้';
@@ -416,9 +418,9 @@ function fillForms(){
   renderInsts(); renderGoalsEdit();
 }
 const confirmClick = b => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = b.dataset.eapply ? 'กดอีกครั้งเพื่อยืนยัน' : 'ยืนยันลบ'; return false; };
-const setCats = () => { const t = $('aType').value; $('lCat').hidden = !CATS[t]; $('lInst').hidden = t !== 'invest'; invUi(); if (CATS[t]) $('aCat').innerHTML = CATS[t].map(c => '<option>' + c + '</option>').join(''); };
+const setCats = () => { const t = $('aType').value; $('lCat').hidden = !CATS[t]; $('lInst').hidden = t !== 'invest'; $('lPay').hidden = t !== 'expense'; invUi(); if (CATS[t]) $('aCat').innerHTML = CATS[t].map(c => '<option>' + c + '</option>').join(''); };
 function setInsts(){ const sel = $('aInst'), cur = sel.value; sel.innerHTML = S.insts.length ? S.insts.map(i => '<option value="' + esc(i.id) + '">' + esc(i.name || 'ยังไม่ตั้งชื่อ') + '</option>').join('') : ''; sel.innerHTML += '<option value="__new">➕ เพิ่มตัวใหม่…</option>'; if ([...sel.options].some(o => o.value === cur)) sel.value = cur; else if (!S.insts.length) sel.value = '__new'; invUi(); }
-const KIND_N = {fund:'กองทุน', thai:'หุ้นไทย', us:'หุ้นสหรัฐ', etf:'ETF'}, KIND_G = {fund:'intl', thai:'thai', us:'intl', etf:'intl'};
+const PAY_N = {cash:'เงินสด', transfer:'โอน', credit:'บัตรเครดิต'}, KIND_N = {fund:'กองทุน', thai:'หุ้นไทย', us:'หุ้นสหรัฐ', etf:'ETF'}, KIND_G = {fund:'intl', thai:'thai', us:'intl', etf:'intl'};
 function invUi(){
   const inv = $('aType').value === 'invest', nw = inv && $('aInst').value === '__new', usd = inv && $('aCur').value === 'USD';
   $('lInst').hidden = !inv; ['lNew','lKind','lGrp'].forEach(id => $(id).hidden = !nw); ['lPx','lCur','lUn'].forEach(id => $(id).hidden = !inv); $('lFx').hidden = !usd;
@@ -807,7 +809,7 @@ $('add').onsubmit = e => { e.preventDefault(); let amt = num($('aAmt').value); c
     $('aAmt').value = ''; $('aNote').value = ''; $('aPx').value = ''; $('aUn').value = ''; $('aNew').value = ''; return;
   }
   if (!amt) return;
-  addTx({type, amt, date, cat: CATS[type] ? $('aCat').value : '', note});
+  addTx({type, amt, date, cat: CATS[type] ? $('aCat').value : '', note, ...(type === 'expense' ? {pay:$('aPay').value} : {})});
   $('aMsg').textContent = 'บันทึก' + TYPE[type] + ' ' + money(amt) + ' แล้ว' + (type === 'save' ? ' เพิ่มเข้าเงินสำรองแล้ว' : type === 'debt' ? ' หักจากหนี้แล้ว' : ''); $('aAmt').value = ''; $('aNote').value = ''; };
 $('fType').onchange = renderAll;
 $('month').onchange = renderAll;
@@ -943,17 +945,21 @@ function histReconcile(){
 }
 
 // ---- ล้างข้อมูลทั้งหมดแล้วเริ่มใหม่ (ในแอป และในชีตถ้าเลือก)
-async function resetAll(wipeSheet){
+async function resetAll(wipeSheet, wipeNames){
   const months = Object.keys(TX);
-  S = JSON.parse(S0); S.histAuto = true; months.forEach(m => TX[m] = []); ready = true;
+  if (wipeNames){ S = JSON.parse(S0); }
+  else { // ล้างเฉพาะตัวเลข เก็บชื่อตัวลงทุน กลุ่ม เป้าหมาย สัดส่วน และการตั้งค่าเชื่อมต่อไว้
+    S.insts.forEach(i => { i.value = 0; if (i.cost !== null && i.cost !== undefined) i.cost = 0; delete i.units; });
+    S.snaps = {}; S.cash = 0; S.debt = 0; S.monthly = null; delete S.hm; delete S.tax; if (S.rm) delete S.rm.now; }
+  S.histAuto = true; months.forEach(m => TX[m] = []); ready = true;
   if (wipeSheet && typeof SY !== 'undefined' && SY.url){ try { await syCall('write', syBuild()); } catch (e) { alert('ล้างในแอปแล้ว แต่ล้างชีตไม่สำเร็จ: ' + e.message); } }
   months.forEach(m => saveMonth(m)); flush(); setTimeout(() => { TX = {}; location.reload(); }, 900);
 }
 function resetInit(){
   const set = document.getElementById('set'); if (!set || document.getElementById('resetCard')) return;
   const d = document.createElement('div'); d.className = 'card'; d.id = 'resetCard';
-  d.innerHTML = '<h2>ล้างข้อมูลทั้งหมด เริ่มใหม่</h2><div class="mut">ลบทุกอย่างในแอปนี้ (พอร์ต เป้าหมาย ประวัติ รายการ) แล้วเริ่มจากศูนย์ ย้อนกลับไม่ได้ ถ้ากลัวพลาด ส่งออกสำรองก่อน</div><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsSheet" type="checkbox" style="width:auto" checked> ล้างแท็บที่แอปใช้ใน Google Sheet ด้วย (Settings, Holdings, Transactions, Snapshots, HoldingHistory, FX, Goals)</label><div class="row"><button id="rsGo" style="color:#ff7b7b">ล้างทั้งหมด</button></div>';
+  d.innerHTML = '<h2>ล้างตัวเลข เริ่มใหม่</h2><div class="mut">ล้างเฉพาะตัวเลข: มูลค่า ต้นทุน หน่วย รายการ ประวัติรายเดือน เงินสำรอง หนี้ และยอด \"ตอนนี้\" ที่กรอกไว้ในหน้าเป้าหมาย ส่วนชื่อตัวลงทุน กลุ่ม เป้าหมาย สัดส่วน รายได้ งบ และการเชื่อมชีตยังอยู่ ย้อนกลับไม่ได้</div><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsSheet" type="checkbox" style="width:auto" checked> ล้างตัวเลขในชีตด้วย (แท็บเดียวกัน เหลือหัวคอลัมน์ และรายชื่อตัวลงทุนที่เป็น 0)</label><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsNames" type="checkbox" style="width:auto"> ลบรายชื่อตัวลงทุนและเป้าหมายด้วย (เริ่มว่างทั้งหมด)</label><div class="row"><button id="rsGo" style="color:#ff7b7b">ล้างตัวเลข</button></div>';
   set.appendChild(d);
-  document.getElementById('rsGo').onclick = () => { if (!confirm('ลบข้อมูลทั้งหมดและเริ่มใหม่? ย้อนกลับไม่ได้')) return; const t = prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน'); if (t !== 'ลบ') return; resetAll(document.getElementById('rsSheet').checked); };
+  document.getElementById('rsGo').onclick = () => { if (!confirm('ล้างตัวเลขทั้งหมดและเริ่มใหม่? ย้อนกลับไม่ได้')) return; const t = prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน'); if (t !== 'ลบ') return; resetAll(document.getElementById('rsSheet').checked, document.getElementById('rsNames').checked); };
 }
 setInterval(resetInit, 1000);
