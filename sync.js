@@ -15,7 +15,7 @@ async function syCall(action, body){
   const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { throw new Error('ได้หน้าเว็บกลับมาแทนข้อมูล ตรวจว่า ลิงก์ขึ้นต้น https://script.google.com และลงท้าย /exec · ตอน Deploy ตั้ง Who has access = Anyone · แล้วลอง Deploy ใหม่'); }
   if (!j.ok) throw new Error(j.error || 'ไม่สำเร็จ'); return j;
 }
-const SY_KEYS = ['salary','budget','payday','rounds','cash','emMonths','debt','years','monthly'];
+const SY_KEYS = ['salary','budget','payday','rounds','cash','emMonths','debt','years','monthly','infl'];
 function syBuild(){
   if (typeof mergeUserMonths === 'function') mergeUserMonths();
   const T = {}, text = {};
