@@ -869,8 +869,14 @@ function snapLatest(){ const ks = Object.keys(S.snaps || {}).filter(k => S.snaps
 const rmG = (r, n) => Math.pow(1 + r, n);
 const rmNeedYear = (P, r, n, G) => r ? Math.max(0, (G - P * rmG(r, n)) / ((rmG(r, n) - 1) / r)) : Math.max(0, (G - P) / n);   // ออมสิ้นปี ผลตอบแทนทบปีละครั้ง ตามสูตรในชีต
 const rmFV = (P, r, n, s) => P * rmG(r, n) + s * (r ? (rmG(r, n) - 1) / r : n);
+const RM = {k:''};
+function rmKeys(){ return Object.keys(S.snaps || {}).filter(k => S.snaps[k] && S.snaps[k].nw && S.snaps[k].b).sort(); }
+function rmDate(k){ const d = S.snaps[k].date; return d ? new Date(d + 'T00:00:00').toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : hMon(k); }
+document.addEventListener('change', e => { if (e.target && e.target.id === 'rmSel'){ RM.k = e.target.value; setTimeout(renderAll, 0); } });
 function remainHtml(){
-  const sl = snapLatest(); if (!sl) return '';
+  const ks = rmKeys(), latest = snapLatest(); if (!latest) return '';
+  if (!ks.includes(RM.k)) RM.k = ks.length ? ks[ks.length - 1] : latest.k;
+  const sl = {k:RM.k, s:S.snaps[RM.k]};
   const cur = sl.s.nw, b = sl.s.b || {}, lab = sl.s.date ? new Date(sl.s.date + 'T00:00:00').toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : hMon(sl.k), R = HIST_RET, r = num(R.rate) / 100, yr = new Date().getFullYear();
   const bar = (p, c) => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, p)) + '%;background:' + (c || 'var(--acc)') + '"></i></div>';
   const mon = typeof PLAN_ALLOC !== 'undefined' ? PLAN_ALLOC : [];
@@ -879,7 +885,9 @@ function remainHtml(){
     const eta = left <= 0 ? '<span class="good">ถึงเป้าแล้ว</span>' : pm ? 'ลงเดือนละ ' + money(pm) + ' อีกราว ' + dur(Math.ceil(left / pm)) + ' (' + monthLabel(Math.ceil(left / pm)) + ' ไม่คิดผลตอบแทน)' : '';
     return '<div class="rec"><div class="row" style="justify-content:space-between"><b>' + esc(x[1]) + '</b><b>' + (left > 0 ? 'ขาดอีก ' + money(left) : '✓') + '</b></div>' + bar(p, x[2]) + '<div class="mut">' + money(v) + ' จากเป้า ' + money(goal) + ' · ' + p.toFixed(1) + '%</div>' + (eta ? '<div class="mut">' + eta + '</div>' : '') + '</div>'; }).join('');
   const tl = Math.max(0, tg - tc), tp = tg ? tc / tg * 100 : 0;
-  let h = '<div class="card"><h2>เหลืออีกเท่าไหร่ถึงเป้า</h2><div class="mut">คิดจากยอดล่าสุด ณ ' + lab + ' รวมทุกกลุ่ม ' + money(cur) + ' (ตามชีต "เงินลงทุนรวม" ที่รวมเงินสำรองและเงินสดธุรกิจด้วย)</div>' +
+  const tbl = '<div class="scroll"><table class="etft rmt" style="min-width:0;width:100%;font-size:12px"><thead><tr><th style="text-align:left">หมวด</th><th>เป้า</th><th>ตอนนี้</th><th>ขาดอีก</th></tr></thead><tbody>' + HIST_BUCKETS.map(x => { const v = num(b[x[0]]); return '<tr><td style="text-align:left">' + esc(x[1]) + '</td><td class="mono" style="text-align:right">' + MF_F(x[3], 0) + '</td><td class="mono" style="text-align:right">' + MF_F(v, 0) + '</td><td class="mono" style="text-align:right">' + MF_F(Math.max(0, x[3] - v), 0) + '</td></tr>'; }).join('') + '<tr class="base"><td style="text-align:left"><b>รวม</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tg, 0) + '</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tc, 0) + '</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tl, 0) + '</b></td></tr><tr><td></td><td></td><td class="mono" style="text-align:right">' + tp.toFixed(2) + '%</td><td class="mono" style="text-align:right">' + (100 - tp).toFixed(2) + '%</td></tr></tbody></table></div>';
+  const sel = '<label>ดูยอดของวันที่<select id="rmSel">' + ks.slice().reverse().map(k => '<option value="' + k + '"' + (k === RM.k ? ' selected' : '') + '>' + rmDate(k) + '</option>').join('') + '</select></label>';
+  let h = '<div class="card"><h2>เหลืออีกเท่าไหร่ถึงเป้า</h2>' + sel + tbl + '<div class="mut">คิดจากยอด ณ ' + lab + ' รวมทุกกลุ่ม ' + money(cur) + ' (ตามชีต "เงินลงทุนรวม" ที่รวมเงินสำรองและเงินสดธุรกิจด้วย)</div>' +
     '<div class="rec"><div class="row" style="justify-content:space-between"><b>เป้ารวมทุกกลุ่ม ' + money(tg) + '</b><b>' + (tl > 0 ? 'ขาดอีก ' + money(tl) : '✓') + '</b></div>' + bar(tp) + '<div class="mut">ตอนนี้ ' + money(tc) + ' · ' + tp.toFixed(1) + '%' + (tm && tl > 0 ? ' · ลงตามแผนเดือนละ ' + money(tm) + ' อีกราว ' + dur(Math.ceil(tl / tm)) + ' ไม่คิดผลตอบแทน' : '') + '</div></div>' + rows + '</div>';
   if (typeof PLAN_ACC !== 'undefined' && PLAN_ACC){
     const A = PLAN_ACC, left = Math.max(0, A.target - cur), yl = Math.max(1, A.targetYear - yr), need = needMonthly(cur, num(R.rate), A.target, yl * 12);
@@ -889,3 +897,5 @@ function remainHtml(){
   h += '<div class="card"><h2>เกษียณอายุ ' + R.retireAge + ' ให้ถึง ' + money(R.goal) + '</h2>' + bar(cur / R.goal * 100) + '<div class="g3">' + stat('ตอนนี้', money(cur)) + stat('ขาดอีก', money(Math.max(0, R.goal - cur)), 'warn') + stat('เวลาเหลือ', n + ' ปี') + '</div><div class="mut">อายุ ' + R.age + ' ตามชีต · ผลตอบแทน ' + R.rate + '%/ปี · ต้องออมปีละ ' + money(ny) + ' หรือเดือนละ ' + money(Math.ceil(ny / 12)) + '</div><div class="mut">ถ้าออมตามแผนเดือนละ ' + money(R.monthly) + ' ตอนอายุ ' + R.retireAge + ' จะมี ' + money(fv) + (short_ > 0 ? ' · ยังขาด ' + money(short_) : ' · ถึงเป้า') + '</div></div>';
   return h;
 }
+
+(() => { const st = document.createElement('style'); st.textContent = '.rmt th,.rmt td{padding:7px 4px!important}.rmt td:first-child,.rmt th:first-child{white-space:normal}'; document.head.appendChild(st); })();
