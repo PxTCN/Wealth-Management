@@ -4,7 +4,7 @@ const COLORS = {intl:'#B99CFF',thai:'#8FA8FF',bond:'#35E0B5',gold:'#F2D15C',cryp
 const PRESETS = {low:{intl:20,thai:10,bond:60,gold:10,crypto:0},mid:{intl:50,thai:15,bond:25,gold:10,crypto:0},high:{intl:65,thai:20,bond:10,gold:5,crypto:0}};
 const CATS = {expense:['อาหาร','เดินทาง','ที่อยู่อาศัย','บิล','ช้อปปิ้ง','บันเทิง','สุขภาพ','อื่นๆ'], income:['เงินเดือน','งานเสริม','เงินปันผล','อื่นๆ']};
 const TYPE = {expense:'รายจ่าย',income:'รายรับ',invest:'ลงทุน',debt:'จ่ายหนี้',save:'ออมเงิน'};
-const TABS = ['home','fore','goal','rep','etf','tx','wif','set'];
+const TABS = ['home','fore','goal','rep','etf','stk','tx','set'];
 const $ = id => document.getElementById(id);
 const num = v => Math.max(0, Number(v) || 0);
 const money = v => (v < 0 ? '−' : '') + '฿' + Math.abs(Math.round(v)).toLocaleString('en-US');
@@ -19,7 +19,7 @@ const monthLabel = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMo
 const dur = n => n === null ? 'เกิน 50 ปี' : n === 0 ? 'ถึงแล้ว' : ((n >= 12 ? Math.floor(n/12) + ' ปี ' : '') + (n % 12 ? (n % 12) + ' เดือน' : '')).trim();
 const yearLabel = t => new Date().getFullYear() + t + 543;
 const SVGO = (w,h) => '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="';
-let S = {v:2, insts:[], targets:{...PRESETS.mid}, returns:{intl:7,thai:5,bond:2.5,gold:3,crypto:8}, salary:0, budget:0, payday:25, rounds:1, cash:0, emMonths:6, debt:0, goals:[], years:10, monthly:null, snaps:{}};
+let S = {v:2, insts:[], targets:{...PRESETS.mid}, returns:{intl:7,thai:5,bond:2.5,gold:3,crypto:8}, salary:0, budget:0, infl:2.5, payday:25, rounds:1, cash:0, emMonths:6, debt:0, goals:[], years:10, monthly:null, snaps:{}};
 const S0 = JSON.stringify(S);
 let TX = {}, store = null, ready = false, timer = null, chain = Promise.resolve(), plFilter = 'all', plMetric = 'p', fView = 'cum', FC = null, CUR = 'home';
 
@@ -156,7 +156,19 @@ function renderWealth(P){
   const byCls = KEYS.map(k => { const l = S.insts.filter(i => i.cls === k && i.cost != null), v = l.reduce((s,i) => s + num(i.value), 0), c = l.reduce((s,i) => s + num(i.cost), 0); return {k, v, c, pl:v - c, n:S.insts.filter(i => i.cls === k).length}; }).filter(x => x.n);
   const mxPl = Math.max(...byCls.map(x => Math.abs(x.pl)), 1), top = [...S.insts].sort((a,b) => num(b.value) - num(a.value)).slice(0,5);
   const fire = avgE > 0 ? avgE * 12 / 0.04 : null;
-  const kp = (n, v, c, sub) => '<div class="kpi"><div class="kn">' + n + '</div><div class="kv ' + (c || '') + '">' + v + '</div>' + (sub ? '<div class="mut kn2">' + sub + '</div>' : '') + '</div>';
+    const HDK = {'สินทรัพย์รวม':'assets', 'หนี้สิน':'debt', 'กำไร/ขาดทุนที่ยังไม่รับรู้':'pl', 'เงินต้นที่ลงไป':'cost', 'สภาพคล่อง':'liq', 'จำนวนรายการ':'count'};
+  const tb = (head, rows) => '<table style="width:100%;font-size:13px"><thead><tr>' + head.map((h, i) => '<th align="' + (i ? 'right' : 'left') + '">' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? ' class="mono" style="text-align:right"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  const byV = S.insts.slice().sort((a, b) => num(b.value) - num(a.value)), nm = i => esc(i.name || 'ยังไม่ตั้งชื่อ') + ' <span class="mut">' + NAMES[i.cls] + '</span>', withCost = byV.filter(i => i.cost != null), debtPaid = Object.keys(TX).reduce((s, m) => s + items(m).filter(t => t.type === 'debt').reduce((a, t) => a + t.amt, 0), 0), lastSnap = Object.keys(S.snaps || {}).sort().pop();
+  HOMED = {
+    nw: {t:'มูลค่าสุทธิ มาจากอะไร', h:'<div class="mut">มูลค่าสุทธิ = สินทรัพย์รวม − หนี้สิน</div>' + tb(['ส่วน', 'บาท'], [['พอร์ตลงทุน (' + S.insts.length + ' ตัว)', money(port)], ['เงินสด/สำรอง', money(S.cash)], ['<b>สินทรัพย์รวม</b>', '<b>' + money(assets) + '</b>'], ['หนี้สิน', '−' + money(S.debt).replace('฿', '฿')], ['<b>มูลค่าสุทธิ</b>', '<b>' + money(nw) + '</b>']]) + '<div class="mut">มูลค่าแต่ละตัวมาจากช่อง "มูลค่าตอนนี้" ในหน้าตั้งค่า และเพิ่มขึ้นเมื่อบันทึกรายการลงทุน เงินสด/สำรองมาจากหน้าตั้งค่า' + (lastSnap ? ' · ยอดที่บันทึกเป็นประวัติล่าสุด ' + money(S.snaps[lastSnap].nw) + ' (' + lastSnap + ')' : '') + '</div>'},
+    assets: {t:'สินทรัพย์รวม มาจากอะไร', h:'<div class="mut">พอร์ต = ผลรวมมูลค่าทุกตัวลงทุน บวกเงินสด/สำรอง</div>' + tb(['รายการ', 'มูลค่า'], byV.map(i => [nm(i), money(num(i.value))]).concat([['<b>รวมพอร์ต</b>', '<b>' + money(port) + '</b>'], ['เงินสด/สำรอง', money(S.cash)], ['<b>สินทรัพย์รวม</b>', '<b>' + money(assets) + '</b>']]))},
+    debt: {t:'หนี้สิน มาจากอะไร', h:'<div class="mut">ยอดหนี้ตั้งต้นกรอกที่หน้าตั้งค่า และลดลงทุกครั้งที่บันทึกรายการประเภท "จ่ายหนี้"</div>' + tb(['ส่วน', 'บาท'], [['หนี้คงเหลือ', money(S.debt)], ['จ่ายหนี้ไปแล้วที่บันทึกไว้ในแอป', money(debtPaid)], ['สินทรัพย์รวม', money(assets)], ['สัดส่วนหนี้ต่อสินทรัพย์', assets > 0 ? (S.debt / assets * 100).toFixed(1) + '%' : '–']])},
+    pl: {t:'กำไร/ขาดทุนที่ยังไม่รับรู้ มาจากอะไร', h:'<div class="mut">= มูลค่าตอนนี้ − ต้นทุน เฉพาะตัวที่ใส่ต้นทุนไว้ (' + withCost.length + ' จาก ' + S.insts.length + ' ตัว)</div>' + tb(['ตัว', 'มูลค่า', 'ต้นทุน', 'กำไร/ขาดทุน'], withCost.map(i => [nm(i), money(num(i.value)), money(num(i.cost)), '<span class="' + (num(i.value) - num(i.cost) >= 0 ? 'good' : 'warn') + '">' + sgn(num(i.value) - num(i.cost)) + '</span>']).concat([['<b>รวม</b>', '<b>' + money(vWith) + '</b>', '<b>' + money(cb) + '</b>', '<b>' + sgn(pl) + '</b>']]))},
+    cost: {t:'เงินต้นที่ลงไป มาจากอะไร', h:'<div class="mut">= ผลรวมต้นทุนของแต่ละตัว ต้นทุนเพิ่มทุกครั้งที่บันทึกรายการลงทุน ตัวที่ไม่ใส่ต้นทุนไม่ถูกนับ (' + (S.insts.length - withCost.length) + ' ตัว)</div>' + tb(['ตัว', 'ต้นทุน'], withCost.map(i => [nm(i), money(num(i.cost))]).concat([['<b>รวม</b>', '<b>' + money(cb) + '</b>']]))},
+    liq: {t:'สภาพคล่อง มาจากอะไร', h:'<div class="mut">= เงินสด/สำรอง ÷ รายจ่ายเฉลี่ยต่อเดือน (เฉลี่ยจาก ' + (keys6.length || 0) + ' เดือนล่าสุดที่มีรายการ ถ้าไม่มีใช้งบรายจ่ายที่ตั้งไว้)</div>' + tb(['ส่วน', 'บาท'], [['เงินสด/สำรอง', money(S.cash)]].concat(keys6.map(k => ['รายจ่ายเดือน ' + k, money(mstat(k).expense)])).concat([['รายจ่ายเฉลี่ย/เดือน', money(avgE || 0)], ['<b>ครอบคลุม</b>', '<b>' + (runway === null ? '–' : runway.toFixed(1) + ' เดือน') + '</b>'], ['เป้าที่ตั้งไว้', S.emMonths + ' เดือน']]))},
+    count: {t:'จำนวนรายการ คือ', h:'<div class="mut">จำนวนตัวลงทุนที่เพิ่มไว้ในแอป แยกตามประเภท</div>' + tb(['ประเภท', 'จำนวน'], KEYS.map(k => [NAMES[k], String(S.insts.filter(i => i.cls === k).length)]).filter(r => r[1] !== '0').concat([['<b>รวม</b>', '<b>' + S.insts.length + '</b>']]))}
+  };
+  const kp = (n, v, c, sub) => '<div class="kpi" data-hd="' + (HDK[n] || '') + '" role="button" tabindex="0" style="cursor:pointer"><div class="kn">' + n + ' <span class="mut">›</span></div><div class="kv ' + (c || '') + '">' + v + '</div>' + (sub ? '<div class="mut kn2">' + sub + '</div>' : '') + '</div>';
   $('wealth').innerHTML = '<h2 class="sec">ภาพรวมความมั่งคั่ง</h2><div class="kgrid">' +
     kp('สินทรัพย์รวม', money(assets), '', 'พอร์ต ' + money(port) + ' + เงินสด ' + money(S.cash)) + kp('หนี้สิน', money(S.debt), S.debt > 0 ? 'warn' : '', assets > 0 ? 'คิดเป็น ' + Math.round(S.debt / assets * 100) + '% ของสินทรัพย์' : '') +
     kp('กำไร/ขาดทุนที่ยังไม่รับรู้', sgn(pl), pl >= 0 ? 'good' : 'warn', plPct === null ? 'ยังไม่ได้ใส่ต้นทุน' : (plPct >= 0 ? '+' : '') + plPct.toFixed(1) + '% จากต้นทุน') + kp('เงินต้นที่ลงไป', money(cb), '', 'ต้นทุนรวมของพอร์ต') +
@@ -221,12 +233,22 @@ function renderDash(P){
     '<div class="card"><h2>สถานะข้อมูล</h2><div class="g3" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="mut">● ล่าสุด</div><b class="good">' + fresh + '</b></div><div class="stat"><div class="mut">● ต้องอัปเดต</div><b class="' + (stale.length ? 'warn' : '') + '">' + stale.length + '</b></div></div>' +
     (stale.length ? '<div class="chip bad" style="margin-top:8px;border-radius:12px">' + stale.length + ' รายการเก่า: ' + esc(stale.join(', ')) + '</div>' : '<div class="chip good" style="margin-top:8px">ข้อมูลเป็นปัจจุบัน</div>') + '</div>';
 }
+
+let HOMED = {}, HOMED2 = {};
+function homeModal(k){
+  const d = HOMED[k] || HOMED2[k]; if (!d) return; let m = $('hmModal');
+  if (!m){ m = document.createElement('div'); m.id = 'hmModal'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:60;display:none;align-items:flex-end;justify-content:center'; m.innerHTML = '<div class="card" id="hmBox" style="max-width:560px;width:100%;max-height:80vh;overflow:auto;margin:0;border-radius:18px 18px 0 0"></div>'; document.body.appendChild(m); m.addEventListener('click', e => { if (e.target === m || e.target.id === 'hmClose') m.style.display = 'none'; }); }
+  $('hmBox').innerHTML = '<div class="ch"><h2>' + d.t + '</h2><button id="hmClose">ปิด</button></div>' + d.h; m.style.display = 'flex';
+}
+document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('[data-hd]'); if (k) homeModal(k.dataset.hd); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.hd){ e.preventDefault(); homeModal(e.target.dataset.hd); } });
 function renderHome(P){
   $('empty').hidden = S.insts.length > 0;
-  $('nw').textContent = money(netWorth());
+  $('nw').textContent = money(netWorth()); [$('nw'), $('nwSub')].forEach((el, i) => { el.dataset.hd = i ? 'sub' : 'nw'; el.style.cursor = 'pointer'; el.setAttribute('role', 'button'); el.tabIndex = 0; });
   const mc = monthChart(P), left = P.income - mc.est;
   $('nwSub').className = 'chip ' + (left >= 0 ? 'good' : 'bad');
-  $('nwSub').textContent = (left >= 0 ? '▲ ' : '▼ ') + 'คาดว่าเหลือเก็บเดือนนี้ ' + sgn(left);
+  $('nwSub').textContent = (left >= 0 ? '▲ ' : '▼ ') + 'คาดว่าเหลือเก็บเดือนนี้ ' + sgn(left) + ' ›';
+  HOMED2.sub = {t:'เหลือเก็บเดือนนี้ คำนวณจากอะไร', h:'<div class="mut">= รายรับ − คาดการณ์รายจ่ายทั้งเดือน (รายจ่ายที่จดแล้ว บวกประมาณการวันที่เหลือ หรือใช้งบถ้าสูงกว่า)</div><table style="width:100%;font-size:13px"><tbody><tr><td>รายรับเดือนนี้ (ที่จดแล้ว หรือที่ตั้งไว้ รายใดมากกว่า)</td><td class="mono" style="text-align:right">' + money(P.income) + '</td></tr><tr><td>คาดการณ์รายจ่ายทั้งเดือน</td><td class="mono" style="text-align:right">' + money(mc.est) + '</td></tr><tr><td><b>เหลือเก็บ</b></td><td class="mono" style="text-align:right"><b>' + sgn(left) + '</b></td></tr></tbody></table><div class="mut">ตั้งรายรับและงบได้ที่หน้าตั้งค่า</div>'};
   $('mTag').textContent = S.budget ? 'งบ ' + money(S.budget) : 'ยังไม่ตั้งงบ';
   $('mChart').innerHTML = mc.svg; homeVisual(P.m); renderWealth(P); renderHist(); renderDash(P);
   const day = Number(today().slice(8)), dim = new Date(Number(P.m.slice(0,4)), Number(P.m.slice(5,7)), 0).getDate(), spentToday = items(P.m).filter(t => t.type === 'expense' && t.date === today()).reduce((s,t) => s + t.amt, 0);
@@ -288,6 +310,9 @@ function renderFore(){
   $('fLegend').innerHTML = fView === 'cum' ? '<span><i style="background:#35E0B5"></i>ดี ' + money(FC.sums[2][n]) + '</span><span><i style="background:#8FA8FF"></i>กลาง ' + money(end) + '</span><span><i style="background:#FFB86B"></i>แย่ ' + money(FC.sums[0][n]) + '</span><span><i style="background:#B99CFF"></i>เงินต้นที่ลง ' + money(start + FC.monthly * n) + '</span><span><i style="background:#F2D15C"></i>เป้าหมาย</span>' :
     '<span><i style="background:#B99CFF"></i>เงินที่ลงต่อปี ' + money(FC.monthly * 12) + '</span><span><i style="background:#35E0B5"></i>ผลตอบแทนที่งอกเงย (กรณีกลาง)</span>';
   const r = goalRows(); $('fGoals').innerHTML = r.length ? r.map(x => goalHtml(x, true)).join('') : '<div class="mut">เพิ่มเป้าหมายที่หน้า "ตั้งค่า"</div>';
+  const inf = S.infl === undefined || S.infl === null ? 2.5 : num(S.infl), dfl = Math.pow(1 + inf / 100, H), re = v => v / dfl;
+  if (document.activeElement !== $('hzIn')) $('hzIn').value = H; if (document.activeElement !== $('infl')) $('infl').value = inf;
+  $('fReal').innerHTML = '<div class="rec"><b>หลังหักเงินเฟ้อ ' + inf + '%/ปี (มูลค่าในอำนาจซื้อวันนี้)</b><div class="g3">' + stat('ดี', money(re(FC.sums[2][n]))) + stat('กลาง', money(re(end)), 'good') + stat('แย่', money(re(FC.sums[0][n]))) + '</div><div class="mut">อีก ' + H + ' ปี เงิน ' + money(end) + ' จะซื้อของได้เท่ากับเงินวันนี้ประมาณ ' + money(re(end)) + ' · เงินต้นที่ลง ' + money(start + FC.monthly * n) + ' เท่ากับ ' + money(re(start + FC.monthly * n)) + ' ในมูลค่าวันนี้ · ผลตอบแทนจริงต่อปีโดยเฉลี่ย ≈ ' + ((1 + FC.rate / 100) / (1 + inf / 100) * 100 - 100).toFixed(1) + '%</div></div>';
   $('monthly').placeholder = Math.round(FC.monthly);
   if (!$('aiAmt').value){ const P = planNow(); $('aiAmt').value = Math.max(0, P.p.invest - P.done.invest) || ''; }
   renderPL(H);
@@ -372,29 +397,13 @@ function renderTx(){
   const f = $('fType').value, list = [...items(m)].filter(t => !f || t.type === f).sort((a,b) => b.date.localeCompare(a.date));
   $('list').innerHTML = list.length ? '<table><tr><th>วันที่</th><th>ประเภท</th><th>หมวด / โน้ต</th><th>บาท</th><th></th></tr>' + list.map(t => '<tr><td>' + esc(thDate(t.date)) + '</td><td>' + TYPE[t.type] + '</td><td>' + esc([t.cat, t.pay ? PAY_N[t.pay] : '', t.note].filter(Boolean).join(' · ')) + '</td><td>' + money(t.amt) + '</td><td><button data-del="' + esc(t.id) + '">ลบ</button></td></tr>').join('') + '</table>' : '<div class="mut">ยังไม่มีรายการ</div>';
 }
-function renderWif(P){
-  const amt = Math.floor(num($('wAmt').value)), name = $('wName').value.trim() || 'ของชิ้นนี้';
-  if (!amt){ $('wOut').innerHTML = '<div class="card mut">ใส่ราคาด้านบน แล้วผลจะขึ้นตรงนี้</div>'; return; }
-  const free = Math.max(0, P.income - P.expense), pct = free ? amt / free * 100 : Infinity, r = FC.rate, mo = FC.monthly;
-  const verdict = pct <= 30 ? ['ซื้อได้สบาย','good'] : pct <= 70 ? ['พอไหว ควรวางแผน','good'] : pct <= 100 ? ['ตึง ควรเก็บหลายเดือน','bad'] : ['เกินเงินเหลือรายเดือน','bad'];
-  const warns = []; if (S.debt > 0) warns.push('ยังมีหนี้ดอกเบี้ยสูง ' + money(S.debt) + ' ควรจ่ายหนี้ก่อน'); if (P.expense > 0 && S.cash < P.expense * S.emMonths) warns.push('เงินสำรองยังไม่ครบ ' + S.emMonths + ' เดือน (' + money(P.expense * S.emMonths) + ')');
-  let h = '<div class="card"><div class="row" style="justify-content:space-between"><h2>ภาพรวม</h2><span class="chip ' + verdict[1] + '">' + verdict[0] + '</span></div>' + warns.map(w => '<div class="warn">• ' + esc(w) + '</div>').join('') + '</div>';
-  h += '<div class="card"><h2>เทียบกับเงินเหลือรายเดือน</h2><div class="nw" style="font-size:34px;text-align:left">' + (free ? Math.round(pct) + '%' : '–') + '</div><div class="bar" role="img" aria-label="' + Math.round(pct) + ' เปอร์เซ็นต์ของเงินเหลือรายเดือน"><i style="width:' + Math.min(100, pct) + '%;background:' + (pct > 100 ? 'var(--warn)' : 'var(--acc)') + '"></i></div><div class="mut">เงินเหลือต่อเดือน ' + money(free) + ' (รายรับ ' + money(P.income) + ' − รายจ่าย ' + money(P.expense) + ')</div>' +
-    [1,3,6].map(m => { const pm = Math.ceil(amt / m), pp = free ? pm / free * 100 : 999; return '<div class="item"><span>เก็บ ' + m + ' เดือน · ' + money(pm) + '/เดือน</span><span class="chip ' + (pp <= 40 ? 'good' : 'bad') + '">' + (free ? Math.round(pp) + '% · ' : '') + (pp <= 40 ? 'สบาย' : pp <= 80 ? 'ตึง' : 'หนัก') + '</span></div>'; }).join('') + '</div>';
-  h += '<div class="card"><h2>ถ้าเอาเงินนี้ไปลงทุนแทน</h2><div class="mut">ผลตอบแทนสมมติเฉลี่ย ' + r.toFixed(1) + '% ต่อปี ตามพอร์ตของคุณ</div><div class="scroll"><table><tr><th>ผ่านไป</th><th>มูลค่า</th><th>งอกเงย</th></tr>' + [1,5,10,20].map(y => { const v = amt * Math.pow(1 + r/1200, 12*y); return '<tr><td>' + y + ' ปี</td><td>' + money(v) + '</td><td class="good">' + sgn(v - amt) + '</td></tr>'; }).join('') + '</table></div></div>';
-  const gr = S.goals.filter(g => g.amt > 0);
-  h += '<div class="card"><h2>ผลต่อเป้าหมาย</h2>' + (gr.length ? gr.map(g => { const a = monthsToGoal(portfolio(), mo, r, g.amt), b = monthsToGoal(Math.max(0, portfolio() - amt), mo, r, g.amt);
-    return '<div class="item"><span>★ ' + esc(g.name || 'เป้าหมาย') + '<div class="mut">' + (a === null ? '–' : monthLabel(a)) + ' → ' + (b === null ? 'เกิน 50 ปี' : monthLabel(b)) + '</div></span><b class="' + (b !== null && a !== null && b > a ? 'warn' : '') + '">' + (a === null || b === null ? '–' : b - a > 0 ? '+' + (b - a) + ' เดือน' : 'ไม่ช้าลง') + '</b></div>'; }).join('') + '<div class="mut">สมมติว่าซื้อด้วยเงินที่จะนำไปลงทุน และยังลงเดือนละ ' + money(mo) + ' ตามเดิม</div>' : '<div class="mut">ยังไม่มีเป้าหมาย เพิ่มที่หน้า "ตั้งค่า"</div>') + '</div>';
-  h += '<div class="card"><div class="row"><button class="pri" id="wSave">บันทึก ' + esc(name) + ' เป็นรายจ่าย ' + money(amt) + '</button></div><div class="mut" id="wMsg" role="status"></div></div>';
-  $('wOut').innerHTML = h;
-}
 function renderSet(){
   $('total').textContent = money(portfolio()); const s = sumOf(S.targets); $('sum').textContent = 'รวม ' + s + '%' + (validTargets() ? '' : ' ต้องรวมเป็น 100%'); $('sum').className = validTargets() ? 'mut' : 'warn';
 }
 function renderAll(){
   if (typeof histReconcile === 'function' && histReconcile()) saveState();
   const P = planNow(); FC = forecast(S.monthly === null ? P.p.invest : S.monthly);
-  if (CUR === 'home') renderHome(P); if (CUR === 'fore') renderFore(); if (CUR === 'goal') renderGoalPage(); if (CUR === 'rep') renderRep(); if (CUR === 'etf') renderEtf(); if (CUR === 'tx') renderTx(); if (CUR === 'wif') renderWif(P); if (CUR === 'set') renderSet();
+  if (CUR === 'home') renderHome(P); if (CUR === 'fore') renderFore(); if (CUR === 'goal') renderGoalPage(); if (CUR === 'rep') renderRep(); if (CUR === 'etf') renderEtf(); if (CUR === 'stk') renderStk(); if (CUR === 'tx') renderTx(); if (CUR === 'set') renderSet();
 }
 function go(t, focus){
   CUR = t; TABS.forEach(x => { $(x).hidden = x !== t; });
@@ -786,6 +795,8 @@ function editList(box, key, redraw){
 editList('insts','insts',renderInsts); editList('goals','goals',renderGoalsEdit);
 $('addInst').onclick = () => { S.insts.push({id:uidNew(), name:'', cls:'intl', value:0, cost:null, buy:true}); renderInsts(); renderAll(); saveState(); };
 $('gpOut').onchange = e => { const f = e.target.dataset.gf; if (!f || !ready) return; const g = S.goals.find(x => x.id === e.target.dataset.gid); if (!g) return; g[f] = f === 'name' ? e.target.value : num(e.target.value); renderGoalsEdit(); saveState(); setTimeout(renderAll, 0); };
+$('hzIn').onchange = e => { if (!ready) return; const v = Math.round(num(e.target.value)); if (v >= 1) { S.years = Math.min(50, v); saveState(); } renderAll(); };
+$('infl').onchange = e => { if (!ready) return; S.infl = Math.min(20, Math.max(0, num(e.target.value))); saveState(); renderAll(); };
 $('addGoal').onclick = () => { S.goals.push({id:uidNew(), name:'', amt:0, years:5}); renderGoalsEdit(); renderAll(); saveState(); };
 document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { S.targets = {...PRESETS[b.dataset.preset]}; fillForms(); renderAll(); saveState(); });
 $('aType').onchange = setCats;
@@ -815,7 +826,6 @@ $('fType').onchange = renderAll;
 $('month').onchange = renderAll;
 $('list').onclick = e => { const b = e.target.closest('[data-del]'); if (!b || !ready || !confirmClick(b)) return;
   const m = $('month').value, t = items(m).find(x => x.id === b.dataset.del); TX[m] = items(m).filter(x => x !== t); if (!t.demo) effect(t, -1); saveMonth(m); flush(); fillForms(); renderAll(); };
-['wName','wAmt'].forEach(id => $(id).oninput = renderAll);
 $('rYear').onchange = e => { rYear = Number(e.target.value); flowM = ''; renderAll(); };
 $('rOut').onchange = e => { const id = e.target.id; if (e.target.dataset.mfn !== undefined || e.target.dataset.mfg !== undefined) return; if (id === 'holdSel'){ holdSel = e.target.value; return renderAll(); } if (e.target.dataset.th !== undefined){ if (!ready) return; S.tax = S.tax || {}; S.tax.hold = S.tax.hold || {}; const v = e.target.value.trim(); if (v === '') delete S.tax.hold[e.target.dataset.th]; else S.tax.hold[e.target.dataset.th] = num(v); saveState(); return void setTimeout(renderAll, 0); } if (e.target.dataset.tx !== undefined){ if (!ready) return; S.tax = S.tax || {}; S.tax[e.target.dataset.tx] = num(e.target.value); saveState(); return void setTimeout(renderAll, 0); } if (e.target.dataset.cb !== undefined){ if (!ready) return; CBUD()[e.target.dataset.cb] = Math.max(0, Number(e.target.value) || 0); flush(); return renderAll(); } if (id === 'budM'){ budM = Number(e.target.value); return renderAll(); } if (id === 'cmpA') cmpA = e.target.value; if (id === 'cmpB') cmpB = e.target.value; if (id === 'flowM') flowM = e.target.value; renderAll(); };
 function loadSample(){
@@ -846,7 +856,6 @@ document.addEventListener('click', e => {
   if ((b = q('[data-go]'))) return go(b.dataset.go, b.dataset.focus);
   if ((b = q('[data-do]'))) return addTx({type:b.dataset.do, amt:Number(b.dataset.amt), date:today()});
   if ((b = q('[data-inv]'))) { const i = S.insts.find(x => x.id === b.dataset.inv); return i && addTx({type:'invest', amt:Number(b.dataset.amt), date:today(), inst:i.id, cat:i.name}); }
-  if ((b = q('[data-wamt]'))) { $('wAmt').value = b.dataset.wamt; return renderAll(); }
   if ((b = q('[data-hz]'))) { S.years = Number(b.dataset.hz); renderAll(); return saveState(); }
   if ((b = q('[data-fv]'))) { fView = b.dataset.fv; return renderAll(); }
   if ((b = q('[data-pl]'))) { plFilter = b.dataset.pl; return renderAll(); }
@@ -860,7 +869,6 @@ document.addEventListener('click', e => {
   if ((b = q('#demoClear'))) { if (!confirmClick(b)) return; delete b.dataset.sure; b.textContent = 'ลบรายการตัวอย่าง'; return clearDemo(); }
   if (q('#addDemoGoals')) { S.goals.push({id:uidNew(), name:'พอร์ต 500,000', amt:500000, years:3}, {id:uidNew(), name:'พอร์ต 1,000,000', amt:1000000, years:5}); fillForms(); renderAll(); return saveState(); }
   if (q('#snapBtn')) { if (!ready) return; S.snaps = S.snaps || {}; S.snaps[today().slice(0,7)] = {nw:Math.round(netWorth()), port:Math.round(portfolio()), cash:Math.round(S.cash), debt:Math.round(S.debt)}; flush(); renderAll(); return; }
-  if (q('#wSave')) { const amt = Math.floor(num($('wAmt').value)); if (!ready || !amt) return; addTx({type:'expense', amt, cat:'ช้อปปิ้ง', date:today(), note:$('wName').value.trim()}); $('wMsg').textContent = 'บันทึกเป็นรายจ่ายแล้ว'; }
 });
 
 // data saved by earlier versions
@@ -918,12 +926,12 @@ function remainHtml(){
   let tg = 0, tc = 0, tm = 0;
   const B = HIST_BUCKETS.map(x => { const k = x[0], goal = num(rmGet('goals.' + k, x[3])), v = num(rmGet('now.' + k, num(b[k]))), pm = num(rmGet('mon.' + k, (mon.find(a => a[0] === k) || [])[3] || 0)); tg += goal; tc += v; tm += pm; return {k, name:x[1], color:x[2], goal, v, pm, left:Math.max(0, goal - v)}; });
   const tl = Math.max(0, tg - tc), tp = tg ? tc / tg * 100 : 0, cur = tc;
-  const rows = B.map(x => { const p = x.goal ? x.v / x.goal * 100 : 0, eta = x.left <= 0 ? '<span class="good">ถึงเป้าแล้ว</span>' : x.pm ? 'ลงเดือนละ ' + money(x.pm) + ' อีกราว ' + dur(Math.ceil(x.left / x.pm)) + ' (ไม่คิดผลตอบแทน)' : '';
-    return '<div class="rec"><div class="row" style="justify-content:space-between"><b>' + esc(x.name) + '</b><b>' + (x.left > 0 ? 'ขาดอีก ' + money(x.left) : '✓') + '</b></div>' + bar(p, x.color) + '<div class="mut">' + p.toFixed(1) + '%' + (eta ? ' · ' + eta : '') + '</div></div>'; }).join('');
+  const rows = B.map(x => { const p = x.goal ? x.v / x.goal * 100 : 0, eta = x.left <= 0 ? '<span class="good">ถึงเป้าแล้ว · เป้า ' + money(x.goal) + ' (เกินมา ' + money(x.v - x.goal) + ')</span>' : x.pm ? 'ลงเดือนละ ' + money(x.pm) + ' อีกราว ' + dur(Math.ceil(x.left / x.pm)) + ' (ไม่คิดผลตอบแทน)' : '';
+    return '<div class="rec"><div class="row" style="justify-content:space-between"><b>' + esc(x.name) + '</b><b>' + (x.left > 0 ? 'ขาดอีก ' + money(x.left) : '✓ เป้า ' + money(x.goal)) + '</b></div>' + bar(p, x.color) + '<div class="mut">' + p.toFixed(1) + '%' + (eta ? ' · ' + eta : '') + '</div></div>'; }).join('');
   const tbl = '<div class="scroll"><table class="etft rmt" style="min-width:0;width:100%;font-size:12px"><thead><tr><th style="text-align:left">หมวด</th><th>เป้า</th><th>ตอนนี้</th><th>ลง/เดือน</th><th>ขาดอีก</th></tr></thead><tbody>' + B.map(x => '<tr><td style="text-align:left">' + esc(x.name) + '</td><td>' + inp('goals.' + x.k, x.goal, 84) + '</td><td>' + inp('now.' + x.k, x.v, 84) + '</td><td>' + inp('mon.' + x.k, x.pm, 64) + '</td><td class="mono" style="text-align:right">' + MF_F(x.left, 0) + '</td></tr>').join('') + '<tr class="base"><td style="text-align:left"><b>รวม</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tg, 0) + '</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tc, 0) + '</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tm, 0) + '</b></td><td class="mono" style="text-align:right"><b>' + MF_F(tl, 0) + '</b></td></tr><tr><td></td><td></td><td class="mono" style="text-align:right">' + tp.toFixed(2) + '%</td><td></td><td class="mono" style="text-align:right">' + (100 - tp).toFixed(2) + '%</td></tr></tbody></table></div>';
   const sel = !ks.length ? '' : '<label>ค่าตั้งต้นจากประวัติวันที่<select id="rmSel">' + ks.slice().reverse().map(k => '<option value="' + k + '"' + (k === RM.k ? ' selected' : '') + '>' + rmDate(k) + '</option>').join('') + '</select></label>';
   let h = '<div class="card"><h2>เหลืออีกเท่าไหร่ถึงเป้า</h2><div class="mut">พิมพ์ตัวเลขในช่อง เป้า / ตอนนี้ / ลงต่อเดือน ได้เลย ระบบคำนวณส่วนที่เหลือให้ทันที ถ้าลบช่องให้ว่างจะกลับไปใช้ค่าจากประวัติ ' + lab + '</div>' + sel + tbl + '<div class="row"><button id="rmReset">ล้างที่กรอกเอง</button></div>' +
-    '<div class="rec"><div class="row" style="justify-content:space-between"><b>เป้ารวมทุกกลุ่ม ' + money(tg) + '</b><b>' + (tl > 0 ? 'ขาดอีก ' + money(tl) : '✓') + '</b></div>' + bar(tp) + '<div class="mut">ตอนนี้ ' + money(tc) + ' · ' + tp.toFixed(1) + '%' + (tm && tl > 0 ? ' · ลงตามแผนเดือนละ ' + money(tm) + ' อีกราว ' + dur(Math.ceil(tl / tm)) + ' ไม่คิดผลตอบแทน' : '') + '</div></div>' + rows + '</div>';
+    '<div class="rec"><div class="row" style="justify-content:space-between"><b>เป้ารวมทุกกลุ่ม ' + money(tg) + '</b><b>' + (tl > 0 ? 'ขาดอีก ' + money(tl) : '✓ ถึงเป้า ' + money(tg)) + '</b></div>' + bar(tp) + '<div class="mut">ตอนนี้ ' + money(tc) + ' · ' + tp.toFixed(1) + '%' + (tm && tl > 0 ? ' · ลงตามแผนเดือนละ ' + money(tm) + ' อีกราว ' + dur(Math.ceil(tl / tm)) + ' ไม่คิดผลตอบแทน' : '') + '</div></div>' + rows + '</div>';
   const A = typeof PLAN_ACC !== 'undefined' && PLAN_ACC ? PLAN_ACC : {target:10000000, targetYear:2054}, R0 = HIST_RET;
   const at = num(rmGet('acc.target', A.target)), ay = num(rmGet('acc.year', A.targetYear)), rate = num(rmGet('ret.rate', R0.rate)), yl = Math.max(1, ay - yr), left = Math.max(0, at - cur), need = needMonthly(cur, rate, at, yl * 12);
   h += '<div class="card"><h2>เป้าสะสม ' + money(at) + ' ภายในปี ' + ay + '</h2><div class="row"><label>เป้า (บาท)' + inp('acc.target', at, 110) + '</label><label>ปีที่ต้องถึง (ค.ศ.)' + inp('acc.year', ay, 80) + '</label></div>' + bar(at ? cur / at * 100 : 0) + '<div class="g3">' + stat('ตอนนี้', money(cur)) + stat('ขาดอีก', money(left), 'warn') + stat('เวลาเหลือ', yl + ' ปี') + '</div><div class="mut">เก็บเฉยๆ ไม่คิดผลตอบแทน: ปีละ ' + money(left / yl) + ' · เดือนละ ' + money(left / yl / 12) + ' · วันละ ' + money(left / yl / 365) + '</div><div class="mut">ถ้าได้ผลตอบแทน ' + rate + '% ต่อปี ลงเดือนละ ' + money(need) + ' ก็ถึง</div></div>';
@@ -947,6 +955,7 @@ function histReconcile(){
 // ---- ล้างข้อมูลทั้งหมดแล้วเริ่มใหม่ (ในแอป และในชีตถ้าเลือก)
 async function resetAll(wipeSheet, wipeNames){
   const months = Object.keys(TX);
+  try { localStorage.setItem('finance-undo', JSON.stringify({t:Date.now(), S, TX, sheet:!!(wipeSheet && typeof SY !== 'undefined' && SY.url)})); } catch (e) { if (!confirm('สำรองไว้ย้อนกลับไม่ได้ (พื้นที่เบราว์เซอร์เต็ม) ล้างต่อไหม?')) return; }
   if (wipeNames){ S = JSON.parse(S0); }
   else { // ล้างเฉพาะตัวเลข เก็บชื่อตัวลงทุน กลุ่ม เป้าหมาย สัดส่วน และการตั้งค่าเชื่อมต่อไว้
     S.insts.forEach(i => { i.value = 0; if (i.cost !== null && i.cost !== undefined) i.cost = 0; delete i.units; });
@@ -958,8 +967,17 @@ async function resetAll(wipeSheet, wipeNames){
 function resetInit(){
   const set = document.getElementById('set'); if (!set || document.getElementById('resetCard')) return;
   const d = document.createElement('div'); d.className = 'card'; d.id = 'resetCard';
-  d.innerHTML = '<h2>ล้างตัวเลข เริ่มใหม่</h2><div class="mut">ล้างเฉพาะตัวเลข: มูลค่า ต้นทุน หน่วย รายการ ประวัติรายเดือน เงินสำรอง หนี้ และยอด \"ตอนนี้\" ที่กรอกไว้ในหน้าเป้าหมาย ส่วนชื่อตัวลงทุน กลุ่ม เป้าหมาย สัดส่วน รายได้ งบ และการเชื่อมชีตยังอยู่ ย้อนกลับไม่ได้</div><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsSheet" type="checkbox" style="width:auto" checked> ล้างตัวเลขในชีตด้วย (แท็บเดียวกัน เหลือหัวคอลัมน์ และรายชื่อตัวลงทุนที่เป็น 0)</label><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsNames" type="checkbox" style="width:auto"> ลบรายชื่อตัวลงทุนและเป้าหมายด้วย (เริ่มว่างทั้งหมด)</label><div class="row"><button id="rsGo" style="color:#ff7b7b">ล้างตัวเลข</button></div>';
+  d.innerHTML = '<h2>ล้างตัวเลข เริ่มใหม่</h2><div class="mut">ล้างเฉพาะตัวเลข: มูลค่า ต้นทุน หน่วย รายการ ประวัติรายเดือน เงินสำรอง หนี้ และยอด \"ตอนนี้\" ที่กรอกไว้ในหน้าเป้าหมาย ส่วนชื่อตัวลงทุน กลุ่ม เป้าหมาย สัดส่วน รายได้ งบ และการเชื่อมชีตยังอยู่ ล้างแล้วยังย้อนกลับได้ด้วยปุ่มด้านล่าง (แอปเก็บสำรองล่าสุดไว้ในเบราว์เซอร์นี้)</div><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsSheet" type="checkbox" style="width:auto" checked> ล้างตัวเลขในชีตด้วย (แท็บเดียวกัน เหลือหัวคอลัมน์ และรายชื่อตัวลงทุนที่เป็น 0)</label><label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input id="rsNames" type="checkbox" style="width:auto"> ลบรายชื่อตัวลงทุนและเป้าหมายด้วย (เริ่มว่างทั้งหมด)</label><div class="row"><button id="rsGo" style="color:#ff7b7b">ล้างตัวเลข</button></div>';
   set.appendChild(d);
-  document.getElementById('rsGo').onclick = () => { if (!confirm('ล้างตัวเลขทั้งหมดและเริ่มใหม่? ย้อนกลับไม่ได้')) return; const t = prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน'); if (t !== 'ลบ') return; resetAll(document.getElementById('rsSheet').checked, document.getElementById('rsNames').checked); };
+  let u = null; try { u = JSON.parse(localStorage.getItem('finance-undo')); } catch (e) {}
+  if (u && u.S){ const x = document.createElement('div'); x.className = 'row'; x.innerHTML = '<div class="mut">ล้างล่าสุดเมื่อ ' + new Date(u.t).toLocaleString('th-TH') + ' · มีข้อมูลสำรองไว้' + (u.sheet ? ' (ชีตถูกล้างด้วย ย้อนกลับจะส่งข้อมูลกลับขึ้นชีตให้)' : '') + '</div><button id="rsUndo">↩ ย้อนกลับการล้างล่าสุด</button>'; d.appendChild(x); x.querySelector('#rsUndo').onclick = resetUndo; }
+  document.getElementById('rsGo').onclick = () => { if (!confirm('ล้างตัวเลขทั้งหมดและเริ่มใหม่? (ย้อนกลับได้จากปุ่ม ↩ ในหน้าตั้งค่า)')) return; const t = prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน'); if (t !== 'ลบ') return; resetAll(document.getElementById('rsSheet').checked, document.getElementById('rsNames').checked); };
+}
+async function resetUndo(){
+  let u; try { u = JSON.parse(localStorage.getItem('finance-undo')); } catch (e) {} if (!u || !u.S) return alert('ไม่มีข้อมูลสำรองให้ย้อนกลับ');
+  if (!confirm('ย้อนกลับเป็นข้อมูลก่อนล้างเมื่อ ' + new Date(u.t).toLocaleString('th-TH') + '? ข้อมูลที่กรอกหลังจากนั้นจะหายไป')) return;
+  S = u.S; TX = u.TX || {}; S.histAuto = true; ready = true; Object.keys(TX).forEach(m => saveMonth(m)); flush();
+  if (u.sheet && typeof SY !== 'undefined' && SY.url){ try { await syCall('write', syBuild()); } catch (e) { alert('ย้อนกลับในแอปแล้ว แต่ส่งขึ้นชีตไม่สำเร็จ กดส่งไปชีตอีกครั้งในการ์ดเชื่อมชีต: ' + e.message); } }
+  localStorage.removeItem('finance-undo'); setTimeout(() => location.reload(), 900);
 }
 setInterval(resetInit, 1000);
